@@ -32,7 +32,7 @@
     {
       "id": "manifest",
       "label": "Read manifest",
-      "format": "TSV: tech, files",
+      "format": "TSV: technology, files",
       "read": true
     }
   ],
@@ -47,7 +47,7 @@
     {
       "id": "index",
       "title": "Build a minimizer index",
-      "detail": "Index canonical minimizer positions; (k,w): short (19,10), ONT (15,10), HiFi (19,15).",
+      "detail": "Index canonical minimizer positions; (k,window): short (19,10), ONT (15,10), HiFi (19,15).",
       "methods": [
         "reference_index/seed_hash_table/kmer_position_table",
         "seeding/subsampled_seeds/minimizers"

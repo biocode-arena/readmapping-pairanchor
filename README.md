@@ -22,11 +22,12 @@ Rank 6 of 21 in the readmapping Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How PairAnchor works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot.*
 
-The mapper sketches the reference into (w,k)-minimizers of canonical k-mers and stores them in a bucketed index.
-Short reads collect minimizer hits from the rarest up, group them into diagonal clusters, and score up to 700 loci per read by clipped ungapped comparison, a one-indel split or banded affine alignment, with AVX2 kernels.
-Match and mismatch scores are set per Phred value from the mismatch rate measured on confident unique pairs, and the insert-size distribution is estimated from the first 50,000 pairs.
-Mates are rescued inside the insert window, pairs are scored with an insert-size likelihood, and MAPQ is the posterior of the chosen placement over all pair configurations.
-Long reads chain minimizer anchors by dynamic programming with a gap and diagonal-drift cost, merge collinear chains, align between anchors by banded global DP, extend the ends, and align rival chains to set MAPQ.
+- Collect short-read minimizer hits, starting with the rarest minimizers
+- Score up to 700 loci per read by clipped ungapped comparison, a one-indel split or banded affine alignment
+- Set match and mismatch scores for each Phred value from mismatch rates measured on confident unique pairs
+- Estimate the insert-size distribution from the first 50,000 pairs
+- Set pair MAPQ from the chosen placement's posterior probability over all pair configurations
+- Chain long-read anchors by dynamic programming with gap and diagonal-drift costs
 
 ## Design compared with established tools
 
