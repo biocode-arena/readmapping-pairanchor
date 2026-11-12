@@ -1,0 +1,1156 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "PairAnchor",
+  "category": "readmapping",
+  "source": {
+    "files": [
+      "build.sh",
+      "gunzip.py",
+      "run.sh",
+      "src/align.h",
+      "src/fastq.h",
+      "src/index.h",
+      "src/lr.h",
+      "src/main.cpp",
+      "src/ref.h",
+      "src/simd_dp.h",
+      "src/sr.h",
+      "src/util.h"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-12"
+  },
+  "inputs": [
+    {
+      "id": "reference",
+      "label": "Reference",
+      "format": "FASTA",
+      "read": true
+    },
+    {
+      "id": "manifest",
+      "label": "Read manifest",
+      "format": "TSV: tech, files",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "sam",
+      "label": "Read mappings",
+      "format": "SAM"
+    }
+  ],
+  "stages": [
+    {
+      "id": "index",
+      "title": "Build a minimizer index",
+      "detail": "Index canonical minimizer positions; (k,w): short (19,10), ONT (15,10), HiFi (19,15).",
+      "methods": [
+        "reference_index/seed_hash_table/kmer_position_table",
+        "seeding/subsampled_seeds/minimizers"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "manifest",
+        "reference"
+      ],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            15,
+            15
+          ],
+          "snippet": "exec \"$BIN\" \"$1\" \"$2\" \"$3\" \"$THREADS\" \"$DIR/gunzip.py\""
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            246,
+            249
+          ],
+          "snippet": "Manifest man = read_manifest(argv[2]);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            249,
+            249
+          ],
+          "snippet": "ref.load(argv[1]);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            257,
+            260
+          ],
+          "snippet": "run_long(ref, man.files, man.tech, out, nthreads, helper);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            257,
+            260
+          ],
+          "snippet": "run_short(ref, man, out, nthreads, helper);"
+        },
+        {
+          "file": "src/index.h",
+          "lines": [
+            42,
+            81
+          ],
+          "snippet": "if (sl.h < min_h || (sl.h == min_h && sl.idx < min_idx)) {"
+        },
+        {
+          "file": "src/index.h",
+          "lines": [
+            78,
+            81
+          ],
+          "snippet": "if (nk >= w && min_h != ~0ULL && min_idx != last_emit) {"
+        },
+        {
+          "file": "src/index.h",
+          "lines": [
+            110,
+            114
+          ],
+          "snippet": "sketch(ref.seq.data() + ch.beg, ch.end - ch.beg, k, w, ch.beg, parts[i]);"
+        },
+        {
+          "file": "src/index.h",
+          "lines": [
+            175,
+            195
+          ],
+          "snippet": "entries[o] = ((uint64_t)check_of(h, B) << 32) | all[i].p;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            8,
+            8
+          ],
+          "snippet": "int k = 19, w = 10;"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            505,
+            512
+          ],
+          "snippet": "if (tech == \"hifi\" || tech == \"pacbio\") {"
+        }
+      ]
+    },
+    {
+      "id": "insert",
+      "title": "Estimate insert sizes",
+      "detail": "Probe ≤50,000 pairs; fit mean/SD after trimming spans by median deviation; remap these reads.",
+      "methods": [
+        "paired_end_handling/insert_size_model/insert_size_estimated_from_data"
+      ],
+      "condition": "If short pairs",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            137,
+            150
+          ],
+          "snippet": "read_batch(first1, first2, paired ? 50000 : 0);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            143,
+            150
+          ],
+          "snippet": "for (size_t j = i; j < e; j++) isz[j] = w.probe_pair(first1[j], first2[j]);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            1078,
+            1089
+          ],
+          "snippet": "if (A.alns.size() > 1 && A.alns[1].score > A.alns[0].score - 20) return -1;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            1090,
+            1101
+          ],
+          "snippet": "tally_quals(r1, A, a);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            164,
+            184
+          ],
+          "snippet": "double mad = dev[dev.size() / 2] * 1.4826;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            174,
+            184
+          ],
+          "snippet": "if (fabs(x - med) <= 5 * mad) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            180,
+            184
+          ],
+          "snippet": "ins.sd = std::max(sd, 10.0);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            202,
+            220
+          ],
+          "snippet": "a.assign(std::make_move_iterator(first1.end() - n), std::make_move_iterator(first1.end()));"
+        }
+      ]
+    },
+    {
+      "id": "quality",
+      "title": "Fit quality scores",
+      "detail": "Fit monotone Phred scores from at least 10,000 bases; otherwise retain +2 match/−5 mismatch.",
+      "methods": [
+        "base_level_alignment/substitution_scoring/quality_aware_mismatch_penalty"
+      ],
+      "condition": "If short pairs",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            188,
+            188
+          ],
+          "snippet": "qmod.fit(qn, qx);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            44,
+            44
+          ],
+          "snippet": "if (tn < 10000) return;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            48,
+            79
+          ],
+          "snippet": "while (bv.size() > 1 && bv[bv.size() - 2] < bv.back()) {"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            73,
+            79
+          ],
+          "snippet": "double sx = -scale * log(4 * pq / 3);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            171,
+            174
+          ],
+          "snippet": "mi.qmm[0][i] = mi.qmm[1][L - 1 - i] = qm.mm[qv];"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            31,
+            44
+          ],
+          "snippet": "for (int q = 0; q < 128; q++) {"
+        }
+      ]
+    },
+    {
+      "id": "hits",
+      "title": "Filter and expand read seeds",
+      "detail": "Short: 2,000 or 20,000 below 50 % seed coverage; long: 99.98 % fingerprint-run quantile, clamped 10–1,000.",
+      "methods": [
+        "candidate_selection/seed_frequency_control/high_occurrence_seed_filter",
+        "candidate_selection/seed_frequency_control/repeat_seed_rescue"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            112,
+            115
+          ],
+          "snippet": "r1.open(man.files[0], helper);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            112,
+            115
+          ],
+          "snippet": "if (paired) r2.open(man.files[1], helper);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            534,
+            535
+          ],
+          "snippet": "rdr.open(files[0], helper);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            189,
+            189
+          ],
+          "snippet": "sketch(mi.q[0].data(), L, P.k, P.w, 0, mins);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            356,
+            356
+          ],
+          "snippet": "sketch(q[0].data(), L, P.k, P.w, 0, mins);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            9,
+            11
+          ],
+          "snippet": "uint32_t max_occ = 2000;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            9,
+            11
+          ],
+          "snippet": "uint32_t max_occ_rescue = 20000;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            209,
+            209
+          ],
+          "snippet": "uint32_t occ_lim = cov_ok < L / 2 ? P.max_occ_rescue : P.max_occ;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            219,
+            228
+          ],
+          "snippet": "if (n > 64 && tot + n > P.hit_budget) break;"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            527,
+            530
+          ],
+          "snippet": "size_t pos = (size_t)(counts.size() * (1.0 - 2e-4));"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            527,
+            530
+          ],
+          "snippet": "P.max_occ = std::max<uint32_t>(10, std::min<uint32_t>(c, 1000));"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            363,
+            371
+          ],
+          "snippet": "if (n == 0 || n > P.max_occ) continue;"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            368,
+            381
+          ],
+          "snippet": "size_t budget = std::max<size_t>(2000, (size_t)(L * P.anchor_budget));"
+        }
+      ]
+    },
+    {
+      "id": "ungapped",
+      "title": "Score and refine short reads",
+      "detail": "Cluster diagonals ≤16 bp apart; score ≤700 loci ungapped; selective DP: open 10, extend 2, clip 8, pad 8 bp.",
+      "methods": [
+        "base_level_alignment/dp_strategy/ungapped_extension",
+        "base_level_alignment/gap_cost_model/affine_gap",
+        "base_level_alignment/dp_strategy/window_alignment"
+      ],
+      "condition": "If short reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/sr.h",
+          "lines": [
+            12,
+            16
+          ],
+          "snippet": "int max_cand = 700;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            12,
+            16
+          ],
+          "snippet": "int cluster_gap = 16;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            246,
+            284
+          ],
+          "snippet": "if (s2 != strand || d2 - dprev > P.cluster_gap) break;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            287,
+            302
+          ],
+          "snippet": "if (cl.cov < best_cov * P.cov_frac && !cand.empty()) break;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            299,
+            302
+          ],
+          "snippet": "if (!eval_ungapped(mi, cl, cd)) continue;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            463,
+            488
+          ],
+          "snippet": "sx = q[x] == tb ? qa[x] : -qx[x];"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            538,
+            538
+          ],
+          "snippet": "a.exact = (ba == 0 && bb == L && (mm <= 1 || (cl.dmin == cl.dmax && P.exact_rule)));"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            308,
+            326
+          ],
+          "snippet": "bool need = !a.exact && (cd.multi ? (a.score >= best_est - P.dp_margin || cd.cov * 2 >= best_cov)"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            324,
+            326
+          ],
+          "snippet": "DP_RSTART_FREE | DP_REND_FREE | DP_QSTART_CLIP | DP_QEND_CLIP, dp, &o, nullptr,"
+        },
+        {
+          "file": "src/align.h",
+          "lines": [
+            107,
+            107
+          ],
+          "snippet": "const int goe = sc.go + sc.ge, ge = sc.ge;"
+        },
+        {
+          "file": "src/align.h",
+          "lines": [
+            138,
+            146
+          ],
+          "snippet": "int fo = Hp[b + 1] - goe, fe = Fp[b + 1] - ge;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            538,
+            544
+          ],
+          "snippet": "a.wb = std::max(cb, cl.dmin - pad);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            538,
+            544
+          ],
+          "snippet": "a.dlo = (int)(cl.dmin - pad - a.wb);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            145,
+            153
+          ],
+          "snippet": ": ref(r), idx(i), P(p), ins(m), qm(qmod) {"
+        }
+      ]
+    },
+    {
+      "id": "rescue_window",
+      "title": "Open mate rescue windows",
+      "detail": "Try ≤4 anchors within 30 score units of best; scan opposite strand up to floor(mean + 6 SD) + 1 bp.",
+      "methods": [
+        "paired_end_handling/mate_recovery/windowed_mate_rescue"
+      ],
+      "condition": "If short unpaired",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/sr.h",
+          "lines": [
+            84,
+            90
+          ],
+          "snippet": "int max_ins() const { return (int)(mean + 6 * sd) + 1; }"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            683,
+            696
+          ],
+          "snippet": "int ystrand = x.strand ? 0 : 1;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            688,
+            696
+          ],
+          "snippet": "we = (int64_t)x.rpos + maxi;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            688,
+            696
+          ],
+          "snippet": "wb = (int64_t)x.rend - maxi;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            826,
+            840
+          ],
+          "snippet": "for (int i = 0; i < nx && tried < 4; i++) {"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            826,
+            840
+          ],
+          "snippet": "if (x.score < best - 30) break;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            829,
+            840
+          ],
+          "snippet": "if (has) continue;"
+        }
+      ]
+    },
+    {
+      "id": "rescue_words",
+      "title": "Vote with local 11-mers",
+      "detail": "For unpaired mates: vote with read-unique 11-mers; ≥2 votes, supported diagonals ±12 bp, pad 8 bp and align.",
+      "methods": [
+        "seeding/fixed_length_exact_seeds/fixed_length_kmers",
+        "candidate_selection/anchor_chaining/diagonal_clustering"
+      ],
+      "condition": "If short",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/sr.h",
+          "lines": [
+            23,
+            23
+          ],
+          "snippet": "int rescue_k = 11;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            698,
+            702
+          ],
+          "snippet": "const int k = P.rescue_k;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            711,
+            728
+          ],
+          "snippet": "km = ((km << 2) | q[i]) & kmask;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            726,
+            728
+          ],
+          "snippet": "tpos[sl] = 0xffff;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            737,
+            752
+          ],
+          "snippet": "km = ((km << 2) | t[j]) & kmask;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            748,
+            752
+          ],
+          "snippet": "if (tkey[sl] == km) {"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            749,
+            755
+          ],
+          "snippet": "int v = ++votes[d];"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            763,
+            763
+          ],
+          "snippet": "if (best_v < 2) return false;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            766,
+            773
+          ],
+          "snippet": "for (int d = std::max(0, best_d - 12); d <= std::min(ND - 1, best_d + 12); d++)"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            766,
+            773
+          ],
+          "snippet": "dlo -= P.band_pad;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            775,
+            778
+          ],
+          "snippet": "&o, &out.cigar, qscore(my, ystrand));"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            775,
+            778
+          ],
+          "snippet": "if (s < my.max_score / 3) return false;"
+        }
+      ]
+    },
+    {
+      "id": "pairs",
+      "title": "Select paired placements",
+      "detail": "Combine 0.5 × summed mate scores with insert log-likelihood; penalize independent placements by 10.",
+      "methods": [
+        "paired_end_handling/pair_scoring/additive_pair_score"
+      ],
+      "condition": "If short mates map",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/sr.h",
+          "lines": [
+            21,
+            22
+          ],
+          "snippet": "double lambda = 0.5;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            21,
+            22
+          ],
+          "snippet": "double unpaired_pen = 10;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            88,
+            90
+          ],
+          "snippet": "return -0.5 * z * z;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            900,
+            902
+          ],
+          "snippet": "if (is <= 0 || is > ins.max_ins()) continue;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            902,
+            902
+          ],
+          "snippet": "double ll = lam * (A.alns[i].score + B.alns[j].score) + ins.loglik(is) - ref_ll;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            914,
+            928
+          ],
+          "snippet": "double best_unp = log(upen) + log(ma[0]) + log(mb[0]);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            914,
+            928
+          ],
+          "snippet": "if (bi >= 0 && best_pair >= best_unp) {"
+        }
+      ]
+    },
+    {
+      "id": "chains",
+      "title": "Chain anchors by DP",
+      "detail": "Use ≤60 predecessors; merge collinear chains; keep ≤5 rivals at ≥90 % of best.",
+      "methods": [
+        "candidate_selection/anchor_chaining/colinear_chaining_dp",
+        "candidate_selection/candidate_screening/relative_score_cutoff"
+      ],
+      "condition": "If long reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/lr.h",
+          "lines": [
+            10,
+            15
+          ],
+          "snippet": "int lookback = 60;"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            76,
+            95
+          ],
+          "snippet": "int lo = std::max(0, i - P.lookback);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            78,
+            88
+          ],
+          "snippet": "if (dr <= 0 || dq <= 0 || dq > P.max_gap) continue;"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            83,
+            88
+          ],
+          "snippet": "double beta = dd == 0 ? 0.0 : 0.01 * k * dd + 0.5 * log2((double)dd);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            106,
+            117
+          ],
+          "snippet": "if (sc < P.min_chain_score) continue;"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            385,
+            388
+          ],
+          "snippet": "if (!chains.empty()) merge_collinear(chains);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            399,
+            410
+          ],
+          "snippet": "if (d.score >= std::min(0.9, P.tie_frac) * c0.score) {"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            406,
+            410
+          ],
+          "snippet": "if (rivals.size() < 5)"
+        }
+      ]
+    },
+    {
+      "id": "chain_mapq",
+      "title": "Score chain confidence",
+      "detail": "Use 200 × (1 − rival/best); scale for <10 anchors and cap MAPQ at 60.",
+      "methods": [
+        "mapping_quality/chain_margin/chain_score_ratio_with_anchor_count"
+      ],
+      "condition": "If long reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/lr.h",
+          "lines": [
+            402,
+            417
+          ],
+          "snippet": "if (ov > 0 && ov * 2 >= mn) {"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            414,
+            417
+          ],
+          "snippet": "double frac = 1.0 - s2 / chains[0].score;"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            414,
+            417
+          ],
+          "snippet": "mapq = (int)(200.0 * frac + 0.5);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            414,
+            417
+          ],
+          "snippet": "if (chains[0].n < 10) mapq = mapq * chains[0].n / 10;"
+        }
+      ]
+    },
+    {
+      "id": "long_align",
+      "title": "Fill anchor gaps",
+      "detail": "Affine DP (+2/−4; open 4, extend 2); bridge failures; extend ends ≤20 kb.",
+      "methods": [
+        "base_level_alignment/substitution_scoring/fixed_mismatch_penalty",
+        "base_level_alignment/dp_strategy/gap_filling_between_anchors"
+      ],
+      "condition": "If long reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/lr.h",
+          "lines": [
+            224,
+            234
+          ],
+          "snippet": "if ((int64_t)x.r - x.q == B.r - B.q && x.q <= B.q + B.len) {"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            243,
+            253
+          ],
+          "snippet": "int ql = std::min(q0, 20000);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            279,
+            296
+          ],
+          "snippet": "if (cells < 40000000LL)"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            279,
+            296
+          ],
+          "snippet": "s = band_dp(q.data() + qa, dq, R + ra, (int)dr, dlo, dhi, P.sc, 0, dp, nullptr, &tmp);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            288,
+            292
+          ],
+          "snippet": "cigar_push(cigar, OP_M, m);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            302,
+            315
+          ],
+          "snippet": "int ql = std::min(L - qe, 20000);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            418,
+            429
+          ],
+          "snippet": "ok = align_chain(chains[0], q[chains[0].strand], rstart, cigar, nm);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            425,
+            438
+          ],
+          "snippet": "if (!align_chain(chains[r], q[chains[r].strand], rs2, cg2, nm2)) continue;"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            17,
+            25
+          ],
+          "snippet": "int gap_pad = 30;"
+        }
+      ]
+    },
+    {
+      "id": "confidence",
+      "title": "Assign MAPQ and write SAM",
+      "detail": "Use posterior MAPQ ≤60, or chain MAPQ without aligned rivals; write primary or unmapped records.",
+      "methods": [
+        "mapping_quality/probabilistic_model/candidate_posterior"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/sr.h",
+          "lines": [
+            805,
+            811
+          ],
+          "snippet": "double p_wrong = other / (num + other);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            805,
+            811
+          ],
+          "snippet": "int q = (int)(-10.0 * log10(p_wrong) + 0.5);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            857,
+            864
+          ],
+          "snippet": "double d = lam * M.alns[i].score - top;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            930,
+            933
+          ],
+          "snippet": "double num_a = pa[pr.ia] + upen * ma[pr.ia] * zb;"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            930,
+            933
+          ],
+          "snippet": "pr.mapq_a = to_mapq(num_a, std::max(0.0, ztot - num_a));"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            1020,
+            1023
+          ],
+          "snippet": "if (pr.ia >= 0) ensure_cigar(A, A.alns[pr.ia]);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            1020,
+            1023
+          ],
+          "snippet": "write_sam(o, r1, A, pr.ia, 0x40, B, pr.ib, pr.proper, pr.mapq_a);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            1031,
+            1041
+          ],
+          "snippet": "mq = to_mapq(m[0], z - m[0]);"
+        },
+        {
+          "file": "src/sr.h",
+          "lines": [
+            1031,
+            1041
+          ],
+          "snippet": "write_sam(tmp, r, A, ia, 0, B, -1, false, mq);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            440,
+            447
+          ],
+          "snippet": "for (int as : as_all) z += exp(0.5 * std::min(0, as - best_as));"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            440,
+            447
+          ],
+          "snippet": "mapq = p_wrong <= 1e-6 ? 60 : std::max(0, std::min(60, (int)(-10.0 * log10(p_wrong) + 0.5)));"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            451,
+            481
+          ],
+          "snippet": "o.put_int(mapq);"
+        },
+        {
+          "file": "src/lr.h",
+          "lines": [
+            484,
+            494
+          ],
+          "snippet": "o.put(\"\\t4\\t*\\t0\\t0\\t*\\t*\\t0\\t0\\t\");"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "index"
+    ],
+    [
+      "insert"
+    ],
+    [
+      "quality"
+    ],
+    [
+      "hits"
+    ],
+    [
+      "ungapped"
+    ],
+    [
+      "rescue_window"
+    ],
+    [
+      "rescue_words"
+    ],
+    [
+      "pairs"
+    ],
+    [
+      "chains"
+    ],
+    [
+      "chain_mapq"
+    ],
+    [
+      "long_align"
+    ],
+    [
+      "confidence"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 3,
+      "last_row": 11,
+      "label": "For each read or read pair"
+    }
+  ],
+  "bypass": []
+}
